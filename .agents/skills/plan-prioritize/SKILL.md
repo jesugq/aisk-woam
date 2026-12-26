@@ -17,4 +17,4 @@ The heading text after the number is the tab. Reuse it exactly. Match the user's
 
 If document type is not already settled, open or resolve a pin for `doc_type` with exactly one of `prd`, `tdd`, or `issue`. `Blocking` pins must close before `plan-define`. `Deferrable` pins may stay open through `plan-define`.
 
-`issue` is a Linear issue using the Platform Feature Template unless the user states another template. Load its metadata and headings with `python3 ~/.agents/skills/markdown-mode/plan.py template issue` instead of calling Linear. A missing Linear login does not stop this mode.
+`prd`, `tdd`, and `issue` are application-agnostic. Load each local markdown template with `python3 ~/.agents/skills/markdown-mode/plan.py template <prd|tdd|issue>` unless the user states another template. Do not assume a target application or application metadata unless the user names one.

@@ -20,4 +20,4 @@ Resolve a section plan for the selected `doc_type` before `plan-execute`. If `do
 - Evidence plan (links, metrics, references, examples)
 - Explicit omissions for non-applicable sections
 
-`issue` defaults to the Platform Feature Template unless the user states another template. Load it with `plan.py template issue` instead of calling Linear. A missing Linear login does not stop this mode.
+Load the default local template with `plan.py template <prd|tdd|issue>` unless the user states another template. Do not fetch templates or metadata from external applications unless the user names one.

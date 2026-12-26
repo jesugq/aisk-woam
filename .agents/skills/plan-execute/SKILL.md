@@ -33,7 +33,7 @@ If `# AA` fails, stop after `# AA` and list what is missing.
 
 If not ready, list the missing or unresolved requirements by section name.
 
-For `issue`, scaffold from `python3 ~/.agents/skills/markdown-mode/plan.py template issue` unless the user states another template. Write its metadata fields and four headings, fill each placeholder from the plan, and mark missing facts as `Unknown: ...`. Do not load the template from Linear. A missing Linear login does not stop this mode. For `prd` or `tdd`, verify required sections via `plan.py template <prd|tdd>`.
+Scaffold `prd`, `tdd`, or `issue` from `python3 ~/.agents/skills/markdown-mode/plan.py template <prd|tdd|issue>` unless the user states another template. Write its headings and fill each placeholder from the plan. Mark missing facts as `Unknown: ...`. Do not add application metadata unless the user names a target application or tool.
 
 Global writing guardrails:
 - No PHI or sensitive customer content

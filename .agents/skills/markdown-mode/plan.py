@@ -7,42 +7,7 @@ from pathlib import Path
 
 from board import check_gate, parse_board
 
-ISSUE_METADATA = {
-    "template": "Platform Feature Template",
-    "team": "IDT",
-    "priority": "No priority",
-    "status": "Backlog",
-    "label": "No Product Review",
-}
-
-ISSUE_TEMPLATE = """Template: Platform Feature Template
-Team: IDT
-Priority: No priority
-Status: Backlog
-Label: No Product Review
-
-### Background
-
-<Provide some context behind the changes for future teammates that may be investigating the feature.>
-
-### Requirements
-
-<From a business standpoint, what are the requirements for the feature.>
-
-1. 
-
-### Implementation Notes
-
-<Leave any notes here that will help an engineer build the feature. For example, any helpful documentation or Slack discussions.>
-
-* 
-
-### Notes for QA
-
-<Leave any notes here that will help a QA test your feature. This can be anything from notes/screenshots/video of behavior to look out for.>
-
-* 
-"""
+TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
 SECTION_MAPS = {
     "prd": (
@@ -138,13 +103,8 @@ def check_az(folder, doc_type_override=None):
 
 
 def template_text(doc_type):
-    if doc_type == "issue":
-        return ISSUE_TEMPLATE
     if doc_type in SECTION_MAPS:
-        lines = [f"Required sections for {doc_type}:"]
-        for label, _ in SECTION_MAPS[doc_type]:
-            lines.append(f"- {label}")
-        return "\n".join(lines) + "\n"
+        return (TEMPLATES_DIR / f"{doc_type}.md").read_text(errors="replace")
     return ""
 
 
