@@ -25,6 +25,7 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 SLUG = re.compile(r"(\d{4}-\d{2}-\d{2})_([A-Za-z0-9][A-Za-z0-9_-]*)")
 H1_RE = re.compile(r"^#\s+([0-9]{2}|[A-Z]{2}|Bugbot)(?:\s+(.*))?$")
 FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
+BARE_H1_RE = re.compile(r"^ {0,3}#(?:[ \t]|$)")
 STAMP_ROW_RE = re.compile(r"^(?:[A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M|none) \| .+$")
 STAMP_H1_RE = re.compile(r"^#\s+(?:[A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M|none) \| .+$")
 
@@ -247,6 +248,50 @@ def count_stamps(text):
     return count
 
 
+def format_prompt(prompt):
+    text = (prompt or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not text:
+        return ""
+    lines = text.splitlines()
+    out = []
+    fence_char = None
+    fence_len = 0
+    i = 0
+    n = len(lines)
+    while i < n:
+        line = lines[i]
+        stripped = line.lstrip(" ")
+        check = stripped if len(line) - len(stripped) <= 3 else line
+        fm = FENCE_RE.match(check)
+        if fm:
+            marker = fm.group(1)
+            if fence_char is None:
+                fence_char = marker[0]
+                fence_len = len(marker)
+            elif marker[0] == fence_char and len(marker) >= fence_len and not check[len(marker):].strip():
+                fence_char = None
+                fence_len = 0
+            out.append(line)
+            i += 1
+            continue
+        if fence_char is None and BARE_H1_RE.match(line):
+            run = []
+            while i < n and BARE_H1_RE.match(lines[i]):
+                run.append(lines[i])
+                i += 1
+            if out and out[-1] != "":
+                out.append("")
+            out.append("```")
+            out.extend(run)
+            out.append("```")
+            if i < n and lines[i] != "":
+                out.append("")
+            continue
+        out.append(line)
+        i += 1
+    return "\n".join(out)
+
+
 def prepend_call(d, live, prompt=None):
     path = d / "TIMESTAMPS.md"
     legacy_path = d / "TIMESTAMPS"
@@ -262,7 +307,7 @@ def prepend_call(d, live, prompt=None):
         body_lines = lines
     existing = "\n".join(body_lines).strip()
 
-    prompt_text = (prompt or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    prompt_text = format_prompt(prompt)
     entry = f"# {live}\n\n{prompt_text}" if prompt_text else f"# {live}"
     body = f"{entry}\n\n{existing}" if existing else entry
     text = f"{header}\n\n{body}\n"
