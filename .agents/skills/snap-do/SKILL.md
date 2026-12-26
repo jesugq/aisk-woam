@@ -1,15 +1,15 @@
 ---
-name: snap-perform
-description: "/snap-perform or @snap-perform: new <name>, load <folder>, next <prompt>, or use <prompt>. One conversation file."
+name: snap-do
+description: "/snap-do or @snap-do: new <name>, load <folder>, next <prompt>, or use <prompt>. One conversation file."
 disable-model-invocation: true
 ---
 
-# Snap perform
+# Snap do
 
-Load the `markdown-mode` skill (use the `skill` tool if offered, or Read `~/.agents/skills/markdown-mode/SKILL.md`). That skill sets the folder, the ack, and the markdown file. Parameters live in `registry.py` under `snap-perform`.
+Load the `markdown-mode` skill (use the `skill` tool if offered, or Read `~/.agents/skills/markdown-mode/SKILL.md`). That skill sets the folder, the ack, and the markdown file. Parameters live in `registry.py` under `snap-do`.
 Hard rule: Before any response in this mode, run the `markdown-mode` workflow. Then output only the ack or `refused`.
 
-Create `$DIR/00-PERFORM.md` on the first substantive query and edit it after that. Read `$DIR/00-PERFORM.md` once when it exists. That file is the conversation. A later `load` continues from it.
+Create `$DIR/00-DO.md` on the first substantive query and edit it after that. Read `$DIR/00-DO.md` once when it exists. That file is the conversation. A later `load` continues from it.
 
 One topic per heading. The heading is `# NN <5-10 word title>`. Number headings from `01` in file order. A message that continues a topic updates that heading. A new topic appends the next number. Do not rewrite an unchanged heading. Do not write a second file.
 

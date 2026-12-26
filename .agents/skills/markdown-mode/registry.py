@@ -17,14 +17,14 @@ SKILLS = {
         "use": (),
         "sect": "file",
     },
-    "snap-perform": {
+    "snap-do": {
         "verbs": ("new", "load", "next", "use"),
         "root": "areas/snaps",
-        "file": "00-PERFORM.md",
+        "file": "00-DO.md",
         "load": "-",
         "need": "-",
         "prev": "none",
-        "curr": "snap-perform",
+        "curr": "snap-do",
         "next": "none",
         "use": ("use-bugbot",),
         "sect": "heading",

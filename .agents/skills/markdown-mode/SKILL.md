@@ -38,7 +38,7 @@ Do not list the environment. Do not Read any Python script under `~/.agents/skil
 
 ## Verbs and Dispatch
 
-Mode skill parameters live in `registry.py` (`verbs`, `root`, `file`, `load`, `need`, `prev`, `curr`, `next`, `use`, `sect`). Supported mode skills are `markdown-mode`, `snap-perform`, `code-discover`, `code-prioritize`, `code-define`, `code-refine`, `code-execute`, `plan-discover`, `plan-prioritize`, `plan-define`, `plan-refine`, and `plan-execute`.
+Mode skill parameters live in `registry.py` (`verbs`, `root`, `file`, `load`, `need`, `prev`, `curr`, `next`, `use`, `sect`). Supported mode skills are `markdown-mode`, `snap-do`, `code-discover`, `code-prioritize`, `code-define`, `code-refine`, `code-execute`, `plan-discover`, `plan-prioritize`, `plan-define`, `plan-refine`, and `plan-execute`.
 
 If a message contains more than one `/` or `@` mode skill, the last one is the caller for the whole message.
 
