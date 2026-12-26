@@ -48,8 +48,28 @@ def _message_ms(text):
     return int(dt.timestamp() * 1000)
 
 
-def _cursor_counts(cid, trans):
+_WRAPPER_TAGS_RE = re.compile(
+    r"<(?P<tag>user_info|git_status|agent_transcripts|available_subagent_types|"
+    r"available_subagent_models|agent_skills|dynamic_tool_catalog|"
+    r"manually_attached_skills|attached_files|system_reminder|timestamp)"
+    r"(?:\s[^>]*)?>.*?</(?P=tag)>",
+    re.S,
+)
+
+
+def _extract_cursor_prompt(text):
+    if not text:
+        return ""
+    matches = re.findall(r"<user_query>(.*?)</user_query>", text, re.S)
+    if matches:
+        return matches[-1].replace("\r\n", "\n").replace("\r", "\n").strip()
+    cleaned = _WRAPPER_TAGS_RE.sub("", text)
+    return cleaned.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def _cursor_turn(cid, trans):
     stamps = []
+    last_text = None
     p = Path(trans) / cid / f"{cid}.jsonl" if cid and trans else None
     if p and p.is_file():
         for line in p.read_text(errors="replace").splitlines():
@@ -63,9 +83,17 @@ def _cursor_counts(cid, trans):
             if obj.get("role") != "user":
                 continue
             msg = obj.get("message") if isinstance(obj.get("message"), dict) else {}
-            stamps.append(_message_ms(_text_of(msg.get("content"))))
+            text = _text_of(msg.get("content"))
+            stamps.append(_message_ms(text))
+            last_text = text
     current = stamps[-1] if stamps else None
-    return current, len(stamps)
+    prompt = _extract_cursor_prompt(last_text) if last_text is not None else ""
+    return current, len(stamps), prompt
+
+
+def _cursor_counts(cid, trans):
+    current, count, _ = _cursor_turn(cid, trans)
+    return current, count
 
 
 def _opencode_db_path():
@@ -78,40 +106,110 @@ def _opencode_db_path():
     return Path.home() / ".local" / "share" / "opencode" / "opencode.db"
 
 
-def _opencode_counts(cid):
+def _extract_opencode_prompt(conn, msg_id, msg_data):
+    parts = []
+    if msg_id is not None:
+        try:
+            part_rows = conn.execute(
+                "SELECT data FROM session_part "
+                "WHERE message_id = ? AND type = 'text' ORDER BY ordinal ASC",
+                (msg_id,),
+            ).fetchall()
+            for (raw,) in part_rows:
+                if not raw:
+                    continue
+                try:
+                    pd = json.loads(raw)
+                except Exception:
+                    continue
+                if not isinstance(pd, dict):
+                    continue
+                if pd.get("synthetic") or pd.get("ignored"):
+                    continue
+                txt = pd.get("text")
+                if isinstance(txt, str) and txt.strip():
+                    parts.append(txt)
+        except sqlite3.OperationalError:
+            pass
+    if parts:
+        return "\n".join(parts).replace("\r\n", "\n").replace("\r", "\n").strip()
+    if msg_data:
+        try:
+            md = json.loads(msg_data)
+        except Exception:
+            md = msg_data
+        if isinstance(md, dict):
+            for key in ("text", "prompt", "content"):
+                val = _text_of(md.get(key))
+                if val.strip():
+                    return val.replace("\r\n", "\n").replace("\r", "\n").strip()
+        elif isinstance(md, str) and md.strip():
+            return md.replace("\r\n", "\n").replace("\r", "\n").strip()
+    return ""
+
+
+def _opencode_turn(cid):
     if not cid:
-        return None, 0
+        return None, 0, ""
     db = _opencode_db_path()
     if not db.is_file():
-        return None, 0
+        return None, 0, ""
     try:
         uri = f"{db.resolve().as_uri()}?mode=ro"
         conn = sqlite3.connect(uri, uri=True, timeout=1.0)
         try:
-            rows = conn.execute(
-                "SELECT time_created FROM session_message "
-                "WHERE session_id = ? AND type = 'user' ORDER BY seq ASC",
-                (cid,),
-            ).fetchall()
+            try:
+                rows = conn.execute(
+                    "SELECT id, time_created, data FROM session_message "
+                    "WHERE session_id = ? AND type = 'user' ORDER BY seq ASC",
+                    (cid,),
+                ).fetchall()
+                has_meta = True
+            except sqlite3.OperationalError:
+                rows = conn.execute(
+                    "SELECT time_created FROM session_message "
+                    "WHERE session_id = ? AND type = 'user' ORDER BY seq ASC",
+                    (cid,),
+                ).fetchall()
+                has_meta = False
+            if has_meta:
+                stamps = [r[1] for r in rows if isinstance(r[1], (int, float))]
+                prompt = (
+                    _extract_opencode_prompt(conn, rows[-1][0], rows[-1][2])
+                    if rows
+                    else ""
+                )
+            else:
+                stamps = [r[0] for r in rows if isinstance(r[0], (int, float))]
+                prompt = ""
         finally:
             conn.close()
     except Exception:
-        return None, 0
-    stamps = [r[0] for r in rows if isinstance(r[0], (int, float))]
+        return None, 0, ""
     current = int(stamps[-1]) if stamps else None
-    return current, len(rows)
+    return current, len(rows), prompt
+
+
+def _opencode_counts(cid):
+    current, count, _ = _opencode_turn(cid)
+    return current, count
+
+
+def session_turn(cid=None):
+    cid = session_id() if cid is None else cid
+    if not cid:
+        return None, 0, ""
+    trans = os.environ.get("AGENT_TRANSCRIPTS") or ""
+    if os.environ.get("CURSOR_CONVERSATION_ID") or trans:
+        return _cursor_turn(cid, trans)
+    if os.environ.get("OPENCODE_SESSION_ID"):
+        return _opencode_turn(cid)
+    return None, 0, ""
 
 
 def session_counts(cid=None):
-    cid = session_id() if cid is None else cid
-    if not cid:
-        return None, 0
-    trans = os.environ.get("AGENT_TRANSCRIPTS") or ""
-    if os.environ.get("CURSOR_CONVERSATION_ID") or trans:
-        return _cursor_counts(cid, trans)
-    if os.environ.get("OPENCODE_SESSION_ID"):
-        return _opencode_counts(cid)
-    return None, 0
+    current, count, _ = session_turn(cid)
+    return current, count
 
 
 def _message_local_date(text):
@@ -194,5 +292,7 @@ if __name__ == "__main__":
     elif cmd == "counts":
         ms, count = session_counts()
         print(f"{ms if ms is not None else 'none'} {count}")
+    elif cmd == "prompt":
+        print(session_turn()[2])
     else:
         print("refused")

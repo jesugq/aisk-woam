@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from registry import get_skill, normalize_skill, resolve_root
-from session import first_local_date, session_counts, session_id
+from session import first_local_date, session_id, session_turn
 import importlib.util
 
 
@@ -25,6 +25,8 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 SLUG = re.compile(r"(\d{4}-\d{2}-\d{2})_([A-Za-z0-9][A-Za-z0-9_-]*)")
 H1_RE = re.compile(r"^#\s+([0-9]{2}|[A-Z]{2}|Bugbot)(?:\s+(.*))?$")
 FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
+STAMP_ROW_RE = re.compile(r"^(?:[A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M|none) \| .+$")
+STAMP_H1_RE = re.compile(r"^#\s+(?:[A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M|none) \| .+$")
 
 
 def state_path(cid=None):
@@ -149,7 +151,7 @@ def snapshot_dir(d):
     if not d or not d.is_dir():
         return {"files": files, "headings": headings}
     for p in sorted(d.iterdir()):
-        if not p.is_file() or p.suffix != ".md":
+        if not p.is_file() or p.suffix != ".md" or p.name == "TIMESTAMPS.md":
             continue
         raw = p.read_bytes()
         if is_nn(p):
@@ -225,19 +227,49 @@ def diff_files(before_files, after_files):
     return edits, makes
 
 
-def prepend_call(d, live):
-    path = d / "TIMESTAMPS"
-    prev = path.read_text(errors="replace") if path.is_file() else ""
+def count_stamps(text):
+    count = 0
+    fence_char = None
+    fence_len = 0
+    for line in (text or "").splitlines():
+        fm = FENCE_RE.match(line)
+        if fm:
+            marker = fm.group(1)
+            if fence_char is None:
+                fence_char = marker[0]
+                fence_len = len(marker)
+            elif marker[0] == fence_char and len(marker) >= fence_len:
+                fence_char = None
+                fence_len = 0
+            continue
+        if fence_char is None and (STAMP_H1_RE.match(line) or STAMP_ROW_RE.match(line)):
+            count += 1
+    return count
+
+
+def prepend_call(d, live, prompt=None):
+    path = d / "TIMESTAMPS.md"
+    legacy_path = d / "TIMESTAMPS"
+    migrating_legacy = not path.is_file() and legacy_path.is_file()
+    src = legacy_path if migrating_legacy else path
+    prev = src.read_text(errors="replace") if src.is_file() else ""
     name = d.name
+    header = f"# {name}"
     lines = prev.splitlines()
-    if lines and lines[0] == name:
-        body = lines[1:]
+    if lines and lines[0] in (header, name):
+        body_lines = lines[1:]
     else:
-        body = lines
-    body.insert(0, live)
-    text = name + "\n" + "\n".join(body) + "\n"
+        body_lines = lines
+    existing = "\n".join(body_lines).strip()
+
+    prompt_text = (prompt or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    entry = f"# {live}\n\n{prompt_text}" if prompt_text else f"# {live}"
+    body = f"{entry}\n\n{existing}" if existing else entry
+    text = f"{header}\n\n{body}\n"
     path.write_text(text)
-    return sum(1 for line in body if line.strip())
+    if migrating_legacy:
+        legacy_path.unlink()
+    return count_stamps(body)
 
 
 def format_ack(shown, stamps, row, skill, folder_name, edits, makes):
@@ -391,12 +423,12 @@ def cmd_finish(args):
             after_h = cur_snap["headings"].get(fname, [])
             edits, makes = diff_headings(before_h, after_h)
 
-    current_ms, users = session_counts(cid)
+    current_ms, users, prompt = session_turn(cid)
     shown = users if users else 1
     live = clock(current_ms) if current_ms is not None else "none"
     span_str = time_mod.span(True, cid)
     row = f"{live} | {span_str}"
-    stamps = prepend_call(d, row)
+    stamps = prepend_call(d, row, prompt)
 
     save_state(
         {
@@ -426,11 +458,11 @@ def cmd_legacy(argv):
         if not cid:
             return refuse(cid)
         d.mkdir(parents=True, exist_ok=True)
-        current_ms, users = session_counts(cid)
+        current_ms, users, prompt = session_turn(cid)
         shown = users if users else 1
         live = clock(current_ms) if current_ms is not None else "none"
         row = f"{live} | {time_mod.span(False, cid)}"
-        stamps = prepend_call(d, row)
+        stamps = prepend_call(d, row, prompt)
         print("ok")
         print(d.name)
         print(row)

@@ -26,7 +26,7 @@ The last thing you do on every turn is finish in one command:
 python3 ~/.agents/skills/markdown-mode/mode.py finish <skill> <kind> [args...]
 ```
 
-`finish` validates `<skill>`, `<kind>`, folder rules, and `need`, diffs headings or files against the `begin` snapshot, writes `TIMESTAMPS`, stops the timer, saves session state, and prints either `refused` or the exact ack lines (`[user]`, `[time]`, `[edit]`, `[make]`, `[sdlc]`, `[name]`). Output those plain lines verbatim as your only chat message. Do not wrap them in a fence. Do not compute clocks, spans, counts, or heading lists manually.
+`finish` validates `<skill>`, `<kind>`, folder rules, and `need`, diffs headings or files against the `begin` snapshot, writes `TIMESTAMPS.md`, stops the timer, saves session state, and prints either `refused` or the exact ack lines (`[user]`, `[time]`, `[edit]`, `[make]`, `[sdlc]`, `[name]`). Output those plain lines verbatim as your only chat message. Do not wrap them in a fence. Do not compute clocks, spans, counts, or heading lists manually.
 
 When you print `refused` without running `finish`, clear the timer:
 
