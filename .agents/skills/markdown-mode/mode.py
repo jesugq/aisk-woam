@@ -3,11 +3,11 @@ import hashlib
 import json
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from registry import get_skill, normalize_skill, resolve_root
-from session import first_local_date, session_id, session_turn
+from session import first_local_date, runtime, session_id, session_turn
 import importlib.util
 
 
@@ -57,8 +57,13 @@ def save_state(data, cid=None):
     p.write_text(json.dumps(data, indent=2) + "\n")
 
 
-def clock(ms):
-    dt = datetime.fromtimestamp(ms / 1000, timezone.utc)
+OPENCODE_TZ = timezone(timedelta(hours=-6))
+
+
+def clock(ms, rt=None):
+    rt = runtime() if rt is None else rt
+    tz = OPENCODE_TZ if rt == "opencode" else timezone.utc
+    dt = datetime.fromtimestamp(ms / 1000, tz)
     return f"{dt.strftime('%b')} {dt.day}, {dt.strftime('%I:%M %p')}"
 
 
